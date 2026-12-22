@@ -2,6 +2,8 @@ plugins {
   alias(libs.plugins.android.application)
   alias(libs.plugins.compose.compiler)
   alias(libs.plugins.kotlin.serialization)
+  alias(libs.plugins.ksp)
+  alias(libs.plugins.androidx.room)
 }
 
 android {
@@ -22,8 +24,14 @@ android {
     }
   }
   compileOptions {
+    // Readium needs newer Java APIs than Android 7 ships with.
+    isCoreLibraryDesugaringEnabled = true
     sourceCompatibility = JavaVersion.VERSION_17
     targetCompatibility = JavaVersion.VERSION_17
+  }
+  lint {
+    // Comes with Readium, but this app logs with the standard Log class.
+    disable += "LogNotTimber"
   }
   buildFeatures {
     compose = true
@@ -37,6 +45,10 @@ android {
       excludes += "/META-INF/{AL2.0,LGPL2.1}"
     }
   }
+}
+
+room3 {
+  schemaDirectory("$projectDir/schemas")
 }
 
 kotlin {
@@ -56,6 +68,23 @@ dependencies {
   // Arch Components
   implementation(libs.androidx.lifecycle.runtime.compose)
   implementation(libs.androidx.lifecycle.viewmodel.compose)
+
+  coreLibraryDesugaring(libs.desugar.jdk.libs)
+
+  // Books
+  implementation(libs.readium.shared)
+  implementation(libs.readium.navigator)
+  implementation(libs.androidx.fragment)
+  implementation(libs.readium.streamer)
+  implementation(libs.coil.compose)
+
+  // Online dictionary and backups
+  implementation(libs.kotlinx.serialization.json)
+
+  // Storage
+  implementation(libs.androidx.room.runtime)
+  ksp(libs.androidx.room.compiler)
+  implementation(libs.androidx.datastore.preferences)
 
   // Compose
   implementation(libs.androidx.compose.ui)
