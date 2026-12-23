@@ -21,7 +21,11 @@ class DictionaryTest {
           return answer(word).encodeToByteArray()
         }
 
-        override suspend fun download(url: String, file: File) = error("not used")
+        override suspend fun download(
+          url: String,
+          file: File,
+          headersFor: (url: String) -> Map<String, String>,
+        ) = error("not used")
       }
     )
 

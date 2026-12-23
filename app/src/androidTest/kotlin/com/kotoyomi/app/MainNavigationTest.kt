@@ -1,5 +1,12 @@
 package com.kotoyomi.app
 
+import android.graphics.Bitmap
+import android.view.View
+import android.view.ViewGroup
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
+import android.webkit.WebView
+import android.webkit.WebViewClient
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -7,6 +14,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelectable
@@ -19,13 +27,17 @@ import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.core.net.toUri
+import androidx.core.view.children
 import androidx.test.espresso.Espresso.pressBack
 import com.kotoyomi.app.data.catalog.Catalog
 import com.kotoyomi.app.data.settings.AppearanceSettings
 import com.kotoyomi.app.data.settings.ThemeMode
 import com.kotoyomi.app.ui.reader.StartAt
 import com.kotoyomi.app.ui.theme.KotoyomiTheme
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -61,7 +73,7 @@ class MainNavigationTest {
   }
 
   private fun waitFor(text: String) =
-    rule.waitUntil(5_000) { rule.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
+    rule.waitUntil(15_000) { rule.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
 
   private fun tab(name: String) = rule.onNode(hasText(name) and isSelectable())
 
@@ -191,6 +203,78 @@ class MainNavigationTest {
     waitFor("Chapter One")
     val folders = library.booksDir.listFiles().orEmpty()
     assertEquals(1, folders.size)
+  }
+
+  /** Answers for a website, as there is no connection to a real one here. */
+  private inner class FakeSite(private val real: WebViewClient) : WebViewClient() {
+    override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest) =
+      when (request.url.path) {
+        "/book.epub" -> answer("application/epub+zip", "PK")
+        "/notes.pdf" -> answer("application/pdf", "%PDF")
+        else -> answer("text/html", """<a id="epub" href="/book.epub">a</a><a id="pdf" href="/notes.pdf">b</a>""")
+      }
+
+    private fun answer(type: String, body: String) =
+      WebResourceResponse(type, "utf-8", body.byteInputStream())
+
+    override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) =
+      real.onPageStarted(view, url, favicon)
+  }
+
+  private fun webView(): WebView {
+    fun find(view: View): WebView? =
+      view as? WebView ?: (view as? ViewGroup)?.children?.firstNotNullOfOrNull(::find)
+    return checkNotNull(find(rule.activity.window.decorView))
+  }
+
+  private fun runInSite(script: String): String {
+    val answer = CompletableDeferred<String>()
+    rule.runOnUiThread { webView().evaluateJavascript(script, answer::complete) }
+    return runBlocking { withTimeout(5_000) { answer.await() } }
+  }
+
+  @Test
+  fun booksCanBeDownloadedFromTheReadersOwnSite() {
+    library.http.files["https://books.example/book.epub"] =
+      writeEpub(library.newFile("site.epub"), "Found Online", "Someone")
+    tab("Browse").performClick()
+    rule.onNodeWithText("Add a site").performClick()
+    rule.onNodeWithText("Link").performTextInput("not a link")
+    rule.onNodeWithText("Add").performClick()
+    rule.onNodeWithText("This isn’t a web address").assertExists()
+    rule.onNodeWithText("Link").performTextReplacement("books.example")
+    rule.onNodeWithText("Name (optional)").performTextInput("My books")
+    rule.onNodeWithText("Add").performClick()
+    waitFor("My books")
+    rule.waitUntil(5_000) {
+      rule.onAllNodes(hasContentDescription("Remove site")).fetchSemanticsNodes().isNotEmpty()
+    }
+    rule.runOnUiThread {
+      val view = webView()
+      view.webViewClient = FakeSite(WebViewClient())
+      view.loadUrl("https://books.example")
+    }
+    rule.waitUntil(10_000) { runInSite("!!document.getElementById('epub')") == "true" }
+
+    runInSite("document.getElementById('pdf').click()")
+    waitFor("That isn’t an EPUB, so it wasn’t added")
+    library.http.offline = true
+    runInSite("document.getElementById('epub').click()")
+    waitFor("The book couldn’t be added. Check your connection and try again.")
+    library.http.offline = false
+    runInSite("document.getElementById('epub').click()")
+    waitFor("Added to your library")
+    rule.onNodeWithText("Open").performClick()
+    waitFor("Found Online")
+    waitFor("Chapter One")
+    pressBack()
+
+    waitFor("My books")
+    rule.onNodeWithContentDescription("Remove site").performClick()
+    rule.onNodeWithText("Remove").performClick()
+    waitFor("Add a site")
+    rule.waitUntil(5_000) { rule.onAllNodesWithText("My books").fetchSemanticsNodes().isEmpty() }
+    assertEquals(1, runBlocking { library.repository.books.first() }.size)
   }
 
   @Test

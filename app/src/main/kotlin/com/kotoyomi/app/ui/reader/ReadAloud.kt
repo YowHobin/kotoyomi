@@ -52,6 +52,9 @@ class ReadAloud(
 
   /** Whether [index] points to the sentence to read. Not yet while looking for it. */
   private var foundPlace = false
+
+  /** Skips asked for while [index] was not known yet, such as when the voice takes long to start. */
+  private var waitingSkips = 0
   private var job: Job? = null
 
   fun play() {
@@ -68,7 +71,7 @@ class ReadAloud(
         return@launch
       }
       val current = sentences.getOrNull(index)
-      if (!foundPlace || current == null || !pages.isOnPage(current.place)) startFromPage()
+      if (!foundPlace || current == null || pages.isOnPage(current.place) == false) startFromPage()
       speakOn()
     }
   }
@@ -98,12 +101,17 @@ class ReadAloud(
     sentences.clear()
     index = 0
     foundPlace = false
+    waitingSkips = 0
     scope.launch { pages.follow(null) }
   }
 
   /** Goes a sentence forward or back. */
   fun skip(forward: Boolean) {
-    if (!foundPlace) return
+    if (!foundPlace) {
+      waitingSkips += if (forward) 1 else -1
+      if (state == State.Paused) play()
+      return
+    }
     if (forward) index++ else if (index > 0) index--
     job?.cancel()
     state = State.Playing
@@ -129,12 +137,14 @@ class ReadAloud(
       // Following the text also changes the page. Give that time to settle.
       delay(800)
       val current = sentences.getOrNull(index) ?: return@launch
-      if (state == State.Playing && !pages.isOnPage(current.place)) play()
+      if (state == State.Playing && pages.isOnPage(current.place) == false) play()
     }
   }
 
   private suspend fun startFromPage() {
     findSentenceOnPage()
+    index = (index + waitingSkips).coerceAtLeast(0)
+    waitingSkips = 0
     foundPlace = true
   }
 
@@ -148,7 +158,7 @@ class ReadAloud(
       val before = sentences.size
       if (!loadMore()) return@repeat
       for (candidate in before..<sentences.size) {
-        if (pages.isOnPage(sentences[candidate].place)) {
+        if (pages.isOnPage(sentences[candidate].place) == true) {
           index = candidate
           return
         }

@@ -67,12 +67,12 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.kotoyomi.app.R
 import com.kotoyomi.app.data.library.Book
-import com.kotoyomi.app.data.library.ImportProblem
 import com.kotoyomi.app.data.library.ImportResult
 import com.kotoyomi.app.data.library.LibrarySort
 import com.kotoyomi.app.data.library.Shelf
 import com.kotoyomi.app.ui.components.BookCover
 import com.kotoyomi.app.ui.components.EmptyScreen
+import com.kotoyomi.app.ui.components.message
 import com.kotoyomi.app.ui.components.percent
 import java.io.File
 
@@ -394,16 +394,6 @@ private fun ImportReportDialog(report: ImportReport, onDismiss: () -> Unit) {
 private fun FailedFile(failed: ImportResult.Failed) {
   Column {
     Text(failed.fileName, fontWeight = FontWeight.Medium)
-    Text(
-      stringResource(
-        when (failed.reason) {
-          ImportProblem.AlreadyAdded -> R.string.problem_already_added
-          ImportProblem.NotEpub -> R.string.problem_not_epub
-          ImportProblem.Damaged -> R.string.problem_damaged
-          ImportProblem.Locked -> R.string.problem_locked
-          ImportProblem.CannotCopy -> R.string.problem_cannot_copy
-        }
-      )
-    )
+    Text(stringResource(failed.reason.message))
   }
 }

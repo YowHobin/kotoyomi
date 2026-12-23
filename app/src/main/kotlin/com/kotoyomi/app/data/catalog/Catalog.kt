@@ -9,11 +9,12 @@ import com.kotoyomi.app.data.text
 import java.io.File
 import java.io.IOException
 import java.net.URLEncoder
+import java.util.UUID
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.xmlpull.v1.XmlPullParserException
 
-/** Free books from Project Gutenberg. */
+/** Free books from Project Gutenberg, and downloads from the sites that the reader added. */
 class Catalog(
   private val context: Context,
   private val http: Http,
@@ -35,14 +36,24 @@ class Catalog(
   suspend fun cover(url: String): ByteArray = http.bytes(url)
 
   /** Downloads the book into the library. Throws an [IOException] when that fails. */
-  suspend fun add(book: CatalogBook): ImportResult =
+  suspend fun add(book: CatalogBook): ImportResult = add(book.epub.url, "${book.title}.epub")
+
+  /** The same for any address. A book that does not say its title is called [fileName]. */
+  suspend fun add(
+    url: String,
+    fileName: String,
+    headersFor: (url: String) -> Map<String, String> = { emptyMap() },
+  ): ImportResult =
     withContext(Dispatchers.IO) {
-      val file = File.createTempFile("download", ".epub", context.cacheDir)
+      val folder = File(context.cacheDir, "download-${UUID.randomUUID()}")
       try {
-        http.download(book.epub.url, file)
+        if (!folder.mkdirs()) throw IOException("Cannot create a folder for the download")
+        val name = fileName.replace(Regex("[^\\w .-]"), "_").takeLast(80).ifBlank { "book.epub" }
+        val file = File(folder, name)
+        http.download(url, file, headersFor)
         library.import(file.toUri())
       } finally {
-        file.delete()
+        folder.deleteRecursively()
       }
     }
 

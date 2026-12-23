@@ -16,6 +16,10 @@ import com.kotoyomi.app.data.words.SavedWord
 import com.kotoyomi.app.data.words.WordDao
 import kotlinx.coroutines.flow.Flow
 
+/**
+ * After any change to the tables, raise the version and add a migration, or people lose their books
+ * and places. Never use fallbackToDestructiveMigration, which deletes them. UpgradeTest checks this.
+ */
 @Database(
   entities =
     [

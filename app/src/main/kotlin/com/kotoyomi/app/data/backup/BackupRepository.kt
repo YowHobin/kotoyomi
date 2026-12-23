@@ -7,6 +7,7 @@ import android.util.Log
 import com.kotoyomi.app.data.library.Book
 import com.kotoyomi.app.data.library.BookImporter.Companion.COVER_NAME
 import com.kotoyomi.app.data.library.BookImporter.Companion.EPUB_NAME
+import com.kotoyomi.app.data.settings.SettingsRepository
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
@@ -21,6 +22,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
@@ -54,6 +56,7 @@ class BackupRepository(
   private val context: Context,
   private val dao: BackupDao,
   private val booksDir: File,
+  private val settings: SettingsRepository,
   private val appScope: CoroutineScope,
 ) {
   private val json = Json { ignoreUnknownKeys = true }
@@ -68,7 +71,7 @@ class BackupRepository(
   fun create(target: Uri) =
     run(restoring = false) {
       try {
-        val contents = dao.read()
+        val contents = dao.read().copy(sites = settings.sites.first())
         val output =
           context.contentResolver.openOutputStream(target, "wt") ?: throw IOException("No file")
         ZipOutputStream(output.buffered()).use { write(contents, it) }
@@ -150,6 +153,7 @@ class BackupRepository(
           }
       val merged = dao.merge(contents, files)
       added = merged.added
+      settings.addSites(contents.sites)
       return BackupState.Restored(merged.added.size, merged.missing)
     } finally {
       folders.filterKeys { it !in added }.values.forEach { it.deleteRecursively() }

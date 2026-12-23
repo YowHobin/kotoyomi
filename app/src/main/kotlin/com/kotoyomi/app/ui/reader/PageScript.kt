@@ -35,7 +35,7 @@ object PageScript {
   fun onThisPage(places: List<Locator>) =
     "kotoyomi.onThisPage(${JSONArray(places.map { it.text.toJSON() })})"
 
-  /** Whether the sentence at [place] starts on this page. */
+  /** Whether the sentence at [place] starts on this page, or null when it is not in the file. */
   fun hasSentence(place: Locator): String {
     val element = place.locations.cssSelector.orEmpty()
     return "kotoyomi.hasSentence(${JSONObject.quote(place.text.highlight.orEmpty())}, " +
@@ -83,16 +83,16 @@ object PageScript {
         return range;
       }
 
-      // The text with every run of white space as one space, as sentences are given to us.
+      // The text without white space. Sentences are given to us with other line breaks, and without
+      // the spaces between words that are styled separately.
       function flatText() {
         if (flat) return flat;
         const all = text().all;
         const offsets = [];
         let result = '';
         for (let i = 0; i < all.length; i++) {
-          const isSpace = /\s/.test(all[i]);
-          if (isSpace && result.endsWith(' ')) continue;
-          result += isSpace ? ' ' : all[i];
+          if (/\s/.test(all[i])) continue;
+          result += all[i];
           offsets.push(i);
         }
         flat = { result, offsets };
@@ -158,8 +158,8 @@ object PageScript {
         },
         hasSentence(sentence, before, selector) {
           const { result, offsets } = flatText();
-          const tidy = words => words.replace(/\s+/g, ' ');
-          const quote = tidy(sentence).trim();
+          const tidy = words => words.replace(/\s+/g, '');
+          const quote = tidy(sentence);
           const element = selector && document.querySelector(selector);
           const first = element && text().nodes.find(entry => element.contains(entry.node));
           const from = first ? offsets.findIndex(offset => offset >= first.start) : 0;
@@ -167,7 +167,7 @@ object PageScript {
           const lead = tidy(before).slice(-20);
           let at = result.indexOf(lead + quote, Math.max(0, from - lead.length));
           at = at >= 0 ? at + lead.length : result.indexOf(quote, from);
-          return at >= 0 && isOnPage(characterAt(offsets[at]));
+          return at >= 0 ? isOnPage(characterAt(offsets[at])) : null;
         },
         onThisPage(quotes) {
           return quotes.map((quote, index) => {

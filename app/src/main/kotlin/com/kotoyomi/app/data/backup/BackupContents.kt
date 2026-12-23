@@ -1,5 +1,6 @@
 package com.kotoyomi.app.data.backup
 
+import com.kotoyomi.app.data.catalog.Site
 import com.kotoyomi.app.data.library.Book
 import com.kotoyomi.app.data.library.BookCategory
 import com.kotoyomi.app.data.library.Category
@@ -21,6 +22,8 @@ data class BackupContents(
   val ribbons: List<Ribbon>,
   val days: List<ReadingDay>,
   val words: List<SavedWord>,
+  /** Missing in backups from before version 1.1. */
+  val sites: List<Site> = emptyList(),
 ) {
   companion object {
     const val VERSION = 1

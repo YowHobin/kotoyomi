@@ -16,7 +16,11 @@ class FakeHttp : Http {
     return pages[url]?.encodeToByteArray() ?: throw HttpException(404)
   }
 
-  override suspend fun download(url: String, file: File) {
+  override suspend fun download(
+    url: String,
+    file: File,
+    headersFor: (url: String) -> Map<String, String>,
+  ) {
     if (offline) throw IOException("offline")
     (files[url] ?: throw HttpException(404)).copyTo(file, overwrite = true)
   }

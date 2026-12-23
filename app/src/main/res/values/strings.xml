@@ -142,6 +142,21 @@
     <string name="open_in_library">Open in library</string>
     <string name="download_failed">The book couldn’t be added. Check your connection and try again.</string>
 
+    <string name="add_site">Add a site</string>
+    <string name="site_link">Link</string>
+    <string name="site_link_hint">example.com</string>
+    <string name="site_link_invalid">This isn’t a web address</string>
+    <string name="site_name">Name (optional)</string>
+    <string name="add">Add</string>
+    <string name="open">Open</string>
+    <string name="reload">Reload</string>
+    <string name="site_failed_message">Check the link and your internet connection.</string>
+    <string name="site_book_added">Added to your library</string>
+    <string name="site_not_epub">That isn’t an EPUB, so it wasn’t added</string>
+    <string name="remove_site">Remove site</string>
+    <string name="remove_site_title">Remove “%1$s”?</string>
+    <string name="remove_site_message">Books you added from it stay in your library.</string>
+
     <string name="shelf_all">All</string>
     <string name="shelf_reading">Reading</string>
     <string name="shelf_finished">Finished</string>
@@ -181,7 +196,7 @@
     <string name="backup">Backup and restore</string>
     <string name="backup_summary">Keep your library safe or move it to another phone</string>
     <string name="backup_create">Create backup</string>
-    <string name="backup_create_summary">Saves your books, places, ribbons, words and reading times to one file</string>
+    <string name="backup_create_summary">Saves your books, places, ribbons, words, reading times and sites to one file</string>
     <string name="backup_restore">Restore backup</string>
     <string name="backup_restore_summary">Adds what is in a backup to your library. Nothing gets deleted.</string>
     <string name="backup_creating">Creating backup…</string>

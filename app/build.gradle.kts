@@ -13,8 +13,10 @@ android {
     applicationId = "com.kotoyomi.app"
     minSdk = 24
     targetSdk = 37
-    versionCode = 1
-    versionName = "1.0"
+    // Raise the code with every version that goes on a phone. Android then refuses to put an older
+    // version over a newer one, which could not read the newer library.
+    versionCode = 2
+    versionName = "1.1"
   }
 
   buildTypes {
@@ -29,6 +31,8 @@ android {
     sourceCompatibility = JavaVersion.VERSION_17
     targetCompatibility = JavaVersion.VERSION_17
   }
+  // Lets the tests upgrade a library made by an older version.
+  sourceSets.getByName("androidTest").assets.srcDir("schemas")
   lint {
     // Comes with Readium, but this app logs with the standard Log class.
     disable += "LogNotTimber"

@@ -3,6 +3,7 @@ package com.kotoyomi.app
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.navigation3.runtime.NavKey
+import com.kotoyomi.app.data.catalog.Site
 import kotlinx.serialization.Serializable
 
 @Serializable data object Library : NavKey
@@ -27,6 +28,9 @@ import kotlinx.serialization.Serializable
 
 /** A page of the online catalog below the first one. */
 @Serializable data class CatalogPage(val title: String, val url: String) : NavKey
+
+/** A website that the reader added. */
+@Serializable data class SitePage(val site: Site) : NavKey
 
 @Serializable data class BookPage(val bookId: Long) : NavKey
 

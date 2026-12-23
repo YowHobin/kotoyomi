@@ -7,12 +7,14 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import com.kotoyomi.app.data.catalog.Site
 import com.kotoyomi.app.data.library.LibrarySort
 import java.io.IOException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import kotlinx.serialization.json.Json
 
 class SettingsRepository(private val dataStore: DataStore<Preferences>) {
   /** Falls back to the defaults when the settings file cannot be read. */
@@ -37,6 +39,26 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
   suspend fun setLibrarySort(sort: LibrarySort) {
     dataStore.edit { it[LIBRARY_SORT] = sort.name }
   }
+
+  /** Websites to look for books, oldest first. */
+  val sites: Flow<List<Site>> = saved.map { it.toSites() }.distinctUntilChanged()
+
+  /** Replaces the site with the same address. */
+  suspend fun addSites(sites: List<Site>) {
+    dataStore.edit { preferences ->
+      val all = (preferences.toSites() + sites).associateBy(Site::url).values.toList()
+      preferences[SITES] = Json.encodeToString(all)
+    }
+  }
+
+  suspend fun removeSite(site: Site) {
+    dataStore.edit { preferences ->
+      preferences[SITES] = Json.encodeToString(preferences.toSites().filter { it.url != site.url })
+    }
+  }
+
+  private fun Preferences.toSites(): List<Site> =
+    this[SITES]?.let { Json.decodeFromString<List<Site>>(it) }.orEmpty()
 
   val reader: Flow<ReaderSettings> = saved.map { it.toReader() }.distinctUntilChanged()
 
@@ -90,6 +112,7 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
     val DYNAMIC_COLOR = booleanPreferencesKey("dynamic_color")
     val FRAME_RATE = stringPreferencesKey("frame_rate")
     val LIBRARY_SORT = stringPreferencesKey("library_sort")
+    val SITES = stringPreferencesKey("sites")
     val PAPER = stringPreferencesKey("reader_paper")
     val PAGE_TURN = stringPreferencesKey("reader_page_turn")
     val TEXT_SIZE = intPreferencesKey("reader_text_size")

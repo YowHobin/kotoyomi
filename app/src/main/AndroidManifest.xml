@@ -10,9 +10,11 @@
         </intent>
     </queries>
 
+    <!-- hasFragileUserData makes Android offer to keep the books when the app is uninstalled. -->
     <application
         android:name=".KotoyomiApplication"
         android:allowBackup="true"
+        android:hasFragileUserData="true"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:fullBackupContent="@xml/backup_rules"
         android:icon="@mipmap/ic_launcher"

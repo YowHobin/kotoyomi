@@ -51,7 +51,8 @@ import com.kotoyomi.app.ui.components.EmptyScreen
 import com.kotoyomi.app.ui.components.TitledScaffold
 
 /**
- * A page of the catalog. The first one has no [onBack] and a search field. [onOpen] goes to another
+ * A page of the catalog. The first one has no [onBack], but a search field and the
+ * reader's own [sites]. [onOpen] goes to another
  * page, and [onOpenBook] to a book that was added to the library.
  */
 @Composable
@@ -63,6 +64,7 @@ fun BrowseScreen(
   modifier: Modifier = Modifier,
   onBack: (() -> Unit)? = null,
   onSearch: ((String) -> Unit)? = null,
+  sites: @Composable () -> Unit = {},
 ) {
   val state by viewModel.uiState.collectAsStateWithLifecycle()
   TitledScaffold(
@@ -71,6 +73,7 @@ fun BrowseScreen(
     navigationIcon = { onBack?.let { BackButton(it) } },
   ) { padding ->
     Column(Modifier.padding(padding).fillMaxSize()) {
+      sites()
       onSearch?.let { SearchField(it) }
       val book = state.book
       when {

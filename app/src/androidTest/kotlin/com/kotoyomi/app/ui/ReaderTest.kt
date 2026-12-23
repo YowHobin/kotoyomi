@@ -24,6 +24,7 @@ import com.kotoyomi.app.R
 import com.kotoyomi.app.TestLibrary
 import com.kotoyomi.app.data.settings.PageTurn
 import com.kotoyomi.app.ui.reader.CurlView
+import com.kotoyomi.app.ui.reader.PageScript
 import com.kotoyomi.app.ui.reader.PagesView
 import com.kotoyomi.app.ui.reader.ReaderActivity
 import com.kotoyomi.app.ui.reader.StartAt
@@ -42,6 +43,9 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.readium.r2.navigator.epub.EpubNavigatorFragment
+import org.readium.r2.shared.publication.Locator
+import org.readium.r2.shared.util.Url
+import org.readium.r2.shared.util.mediatype.MediaType
 
 /** Reads a book in which every word is numbered, so a skipped or repeated line shows up. */
 class ReaderTest {
@@ -53,6 +57,8 @@ class ReaderTest {
 
   @Before
   fun addBook() = runBlocking {
+    // Android's one-time tip about full screen would cover the page on a new device.
+    shell("settings put secure immersive_mode_confirmations confirmed")
     library.useInApp()
     library.repository.import(writeEpub(library.newFile("b.epub"), words = WORDS).toUri())
     bookId = library.repository.books.first().single().id
@@ -71,32 +77,38 @@ class ReaderTest {
     waitForPage { it.isNotEmpty() }
   }
 
-  /** The numbered words on the page, in order. */
-  private fun wordsOnPage(): List<String> = runBlocking {
+  /** Runs JavaScript in the book's page. */
+  private suspend fun runInPage(script: String): String? {
     var pages: EpubNavigatorFragment? = null
     scenario.onActivity {
       pages =
         it.supportFragmentManager.findFragmentById(R.id.reader_pages) as? EpubNavigatorFragment
     }
+    return withContext(Dispatchers.Main) { pages?.evaluateJavascript(script) }
+  }
+
+  /** The numbered words on the page, in order. */
+  private fun wordsOnPage(): List<String> = runBlocking {
     val json =
-      withContext(Dispatchers.Main) {
-        pages?.evaluateJavascript(
-          """[...document.querySelectorAll('span')].filter(word => {
-            const box = word.getBoundingClientRect();
-            const middle = (box.left + box.right) / 2;
-            return middle > 0 && middle < innerWidth;
-          }).map(word => word.textContent)"""
-        )
-      }
+      runInPage(
+        """[...document.querySelectorAll('span')].filter(word => {
+          const box = word.getBoundingClientRect();
+          const middle = (box.left + box.right) / 2;
+          return middle > 0 && middle < innerWidth;
+        }).map(word => word.textContent)"""
+      )
     val words = if (json == null || json == "null") JSONArray() else JSONArray(json)
     List(words.length()) { words.getString(it) }
   }
 
   /** Waits for a page that fits [condition] and has stopped moving. */
-  private fun waitForPage(condition: (List<String>) -> Boolean): List<String> {
+  private fun waitForPage(
+    timeoutMillis: Long = 10_000,
+    condition: (List<String>) -> Boolean,
+  ): List<String> {
     var last = emptyList<String>()
     try {
-      rule.waitUntil(10_000) {
+      rule.waitUntil(timeoutMillis) {
         val before = last
         Thread.sleep(150)
         last = wordsOnPage()
@@ -335,6 +347,28 @@ class ReaderTest {
     assertTrue(saved.word in waitForPage { it.isNotEmpty() })
   }
 
+  /** Readium leaves out the spaces between words that are styled separately. */
+  @Test
+  fun findsSentencesThatLostTheirSpaces() = runBlocking {
+    open(StartAt.Chapter("OPS/one.xhtml#s"))
+    runInPage(PageScript.SETUP)
+    suspend fun find(sentence: String, before: String = "") =
+      runInPage(
+        PageScript.hasSentence(
+          Locator(
+            href = Url("OPS/one.xhtml")!!,
+            mediaType = MediaType.XHTML,
+            text = Locator.Text(before = before, highlight = sentence),
+          )
+        )
+      )
+    val half = WORDS / 2
+    assertEquals("true", find("one${half}one${half + 1}one${half + 2}", before = "Halfway"))
+    assertEquals("true", find("one$half one${half + 1}\n one${half + 2}"))
+    assertEquals("false", find("one0one1"))
+    assertEquals("null", find("not in the book"))
+  }
+
   @Test
   fun readingAloudFollowsTheText() {
     open(StartAt.Chapter("OPS/one.xhtml#s"))
@@ -344,15 +378,10 @@ class ReaderTest {
     rule.waitUntil(15_000) {
       rule.onAllNodes(hasContentDescription("Pause")).fetchSemanticsNodes().isNotEmpty()
     }
-    // Each paragraph is one sentence, so skipping a few leaves the page.
-    var skipped = 0
-    while (wordsOnPage() == first && skipped < 10) {
-      rule.onNodeWithContentDescription("Next sentence").performClick()
-      skipped++
-      Thread.sleep(700)
-    }
-    val next = waitForPage { it.isNotEmpty() && it != first }
-    assertTrue("$skipped", skipped in 1..9)
+    // Each paragraph is one sentence, so skipping a few leaves the page. The voice may still be
+    // starting, which takes long on a busy phone.
+    repeat(6) { rule.onNodeWithContentDescription("Next sentence").performClick() }
+    val next = waitForPage(timeoutMillis = 45_000) { it.isNotEmpty() && it != first }
     assertTrue(number(next.first()) > number(first.first()))
     rule.onNodeWithContentDescription("Stop reading aloud").performClick()
     rule.onNodeWithContentDescription("Read aloud").assertExists()

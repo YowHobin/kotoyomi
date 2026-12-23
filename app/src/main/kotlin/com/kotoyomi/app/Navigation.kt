@@ -39,6 +39,9 @@ import com.kotoyomi.app.ui.library.LibraryScreen
 import com.kotoyomi.app.ui.library.LibraryViewModel
 import com.kotoyomi.app.ui.more.MoreScreen
 import com.kotoyomi.app.ui.reader.StartAt
+import com.kotoyomi.app.ui.site.SiteChips
+import com.kotoyomi.app.ui.site.SiteScreen
+import com.kotoyomi.app.ui.site.SiteViewModel
 import com.kotoyomi.app.ui.statistics.StatisticsScreen
 import com.kotoyomi.app.ui.statistics.StatisticsViewModel
 import com.kotoyomi.app.ui.words.WordsScreen
@@ -104,6 +107,15 @@ fun MainNavigation(
               onOpen = { title, url -> backStack.open(CatalogPage(title, url)) },
               onOpenBook = { backStack.open(BookPage(it)) },
               onSearch = { backStack.open(CatalogPage(it, Catalog.searchUrl(it))) },
+              sites = { SiteChips(graph.settings, onOpen = { backStack.open(SitePage(it)) }) },
+            )
+          }
+          entry<SitePage> { page ->
+            SiteScreen(
+              site = page.site,
+              viewModel = viewModel { SiteViewModel(page.site, graph) },
+              onBack = { backStack.close(page) },
+              onOpenBook = { backStack.open(BookPage(it)) },
             )
           }
           entry<CatalogPage> { page ->

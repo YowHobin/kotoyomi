@@ -30,5 +30,5 @@ class AppGraph(
   val words = database.wordDao()
   val dictionary = Dictionary(http)
   val catalog = Catalog(context, http, library)
-  val backup = BackupRepository(context, database.backupDao(), booksDir, scope)
+  val backup = BackupRepository(context, database.backupDao(), booksDir, settings, scope)
 }

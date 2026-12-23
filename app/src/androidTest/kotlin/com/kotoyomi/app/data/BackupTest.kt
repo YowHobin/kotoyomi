@@ -5,6 +5,7 @@ import com.kotoyomi.app.AppGraph
 import com.kotoyomi.app.TestLibrary
 import com.kotoyomi.app.data.backup.BackupProblem
 import com.kotoyomi.app.data.backup.BackupState
+import com.kotoyomi.app.data.catalog.Site
 import com.kotoyomi.app.data.library.Book
 import com.kotoyomi.app.data.library.ImportResult
 import com.kotoyomi.app.data.reading.ReadingDay
@@ -86,6 +87,8 @@ class BackupTest {
   @Test
   fun movesEverythingToAnotherPhone() = runBlocking {
     fillOld()
+    old.settings.addSites(listOf(Site("Shop", "https://shop.example"), Site("Mine", "https://a.b")))
+    new.settings.addSites(listOf(Site("Mine", "https://a.b")))
     assertEquals(BackupState.Created(2), create())
     // The other phone has books of its own, so ids differ.
     new.add("Gamma")
@@ -103,6 +106,8 @@ class BackupTest {
     assertEquals(listOf("gone" to null, "trammel" to book.id), words.map { it.word to it.bookId })
     // Not just listed, but readable.
     assertTrue(File(File(new.booksDir, book.folder), "book.epub").length() > 0)
+
+    assertEquals(listOf("Mine", "Shop"), new.settings.sites.first().map { it.name })
 
     val once = new.everything()
     assertEquals(BackupState.Restored(added = 0, missing = 0), restore(into = new))

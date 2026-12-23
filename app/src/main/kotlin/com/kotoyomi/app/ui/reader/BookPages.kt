@@ -268,16 +268,17 @@ class BookPages(
   /** The first paragraph with words on this page. It may start on the page before. */
   suspend fun firstParagraph(): Locator? = navigator.firstVisibleElementLocator() ?: viewModel.place
 
-  suspend fun isOnPage(sentence: Locator): Boolean =
-    location?.href?.isEquivalent(sentence.href) == true &&
-      run(PageScript.hasSentence(sentence)) == "true"
+  /** Whether the sentence starts on this page, or null when that cannot be told. */
+  suspend fun isOnPage(sentence: Locator): Boolean? =
+    if (location?.href?.isEquivalent(sentence.href) != true) false
+    else run(PageScript.hasSentence(sentence))?.toBooleanStrictOrNull()
 
   /** Highlights the sentence being read aloud and turns to its page. */
   suspend fun follow(sentence: Locator?) {
     val style = Decoration.Style.Highlight(tint = HIGHLIGHT)
     val marks = sentence?.let { listOf(Decoration("sentence", it, style)) }.orEmpty()
     navigator.applyDecorations(marks, "read-aloud")
-    if (sentence != null && !isOnPage(sentence)) goTo(sentence)
+    if (sentence != null && isOnPage(sentence) != true) goTo(sentence)
   }
 
   // Ribbons
