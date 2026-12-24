@@ -22,6 +22,7 @@ import androidx.test.espresso.Espresso.pressBack
 import androidx.test.platform.app.InstrumentationRegistry
 import com.kotoyomi.app.R
 import com.kotoyomi.app.TestLibrary
+import com.kotoyomi.app.data.library.ImportResult
 import com.kotoyomi.app.data.settings.PageTurn
 import com.kotoyomi.app.ui.reader.CurlView
 import com.kotoyomi.app.ui.reader.PageScript
@@ -177,6 +178,58 @@ class ReaderTest {
   fun readsEveryWordWithSlidingPages() {
     runBlocking { library.settings.updateReader { it.copy(pageTurn = PageTurn.Slide) } }
     open()
+    readToTheEnd()
+  }
+
+  @Test
+  fun everyBookGetsTheSameEvenMargins() = runBlocking {
+    /** The space left and right of an element, without the page's own margins. */
+    suspend fun margins(selector: String): List<Int> {
+      val spaces =
+        runInPage(
+          """(() => {
+            // Each page is a column, so only look at the first part of each box.
+            const body = getComputedStyle(document.body);
+            const page = document.body.getClientRects()[0];
+            const box = document.querySelector('$selector').getClientRects()[0];
+            return [
+              Math.round(box.left - page.left - parseFloat(body.paddingLeft)),
+              Math.round(page.right - parseFloat(body.paddingRight) - box.right)
+            ];
+          })()"""
+        )
+      return JSONArray(spaces).let { listOf(it.getInt(0), it.getInt(1)) }
+    }
+
+    suspend fun openWith(style: String) {
+      close()
+      val title = "Book ${style.hashCode()}"
+      val epub =
+        writeEpub(
+          library.newFile("$title.epub"),
+          title,
+          words = WORDS,
+          style = "$style blockquote { font-size: 10px }",
+          start = "<blockquote>Quote</blockquote><p id='hang'>Hanging</p><p id='poem'>Poem</p>",
+        )
+      bookId = (library.repository.import(epub.toUri()) as ImportResult.Added).bookId
+      open()
+    }
+
+    openWith(
+      """p { margin: 0 0 0 3em; text-indent: 2em } h1 { text-align: center; margin: 0 0 0 1em }
+      blockquote { margin: 0 2em 0 4em } #poem { margin-left: 5em; text-indent: 0 }
+      #hang { margin-left: 5em; text-indent: -2em }"""
+    )
+    assertEquals("text on one side", listOf(0, 0), margins("p:not([id])"))
+    assertEquals("centered heading", listOf(0, 0), margins("h1"))
+    assertEquals("quote", listOf(40, 20), margins("blockquote"))
+    assertTrue("line of a poem", margins("#poem")[0] > 50)
+
+    openWith("p { margin: 0 2em; font-size: 10px } #hang { margin: 0; padding: 0 }")
+    assertEquals("wide on both sides", listOf(0, 0), margins("p:not([id])"))
+    openWith("p { margin: 0 0 0 3em; text-indent: -3em; font-size: 10px }")
+    assertEquals("room for a hanging first line", listOf(30, 0), margins("p:not([id])"))
     readToTheEnd()
   }
 

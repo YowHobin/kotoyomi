@@ -45,10 +45,12 @@ class EpubOpener(context: Context) {
       return Result.NotEpub
     }
     val publication =
-      publicationOpener.open(asset, allowUserInteraction = false).getOrElse {
-        asset.close()
-        return whyUnreadable(file)
-      }
+      publicationOpener
+        .open(asset, allowUserInteraction = false, onCreatePublication = { evenMargins() })
+        .getOrElse {
+          asset.close()
+          return whyUnreadable(file)
+        }
     val problem =
       when {
         publication.isRestricted -> Result.Locked

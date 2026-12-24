@@ -162,6 +162,7 @@ private fun OpenBook(
   val density = LocalDensity.current
   val direction = LocalLayoutDirection.current
   val footerSpace = with(density) { 20.dp.roundToPx() }
+  val margin = with(density) { settings.margins.topAndBottom.roundToPx() }
   Box(Modifier.fillMaxSize()) {
     AndroidView(
       factory = { pages.view },
@@ -169,9 +170,10 @@ private fun OpenBook(
       update = {
         it.setPageInsets(
           left = insets.getLeft(density, direction),
-          top = insets.getTop(density),
+          topInset = insets.getTop(density),
           right = insets.getRight(density, direction),
-          bottom = insets.getBottom(density) + footerSpace,
+          bottomInset = insets.getBottom(density) + footerSpace,
+          margin = margin,
         )
         it.keepScreenOn = true
       },

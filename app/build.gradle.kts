@@ -15,8 +15,8 @@ android {
     targetSdk = 37
     // Raise the code with every version that goes on a phone. Android then refuses to put an older
     // version over a newer one, which could not read the newer library.
-    versionCode = 2
-    versionName = "1.1"
+    versionCode = 3
+    versionName = "1.2"
   }
 
   buildTypes {

@@ -8,6 +8,8 @@ import android.view.MenuItem
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import androidx.fragment.app.FragmentActivity
 import androidx.fragment.app.commitNow
@@ -62,6 +64,15 @@ val Paper.text: Int
       Paper.Sepia -> 0xFF3A2C1A
       Paper.Night -> 0xFFC3C8CA
     }.toInt()
+
+/** The space above and below the text. Readium only takes care of the sides. */
+val PageMargins.topAndBottom: Dp
+  get() =
+    when (this) {
+      PageMargins.Narrow -> 8.dp
+      PageMargins.Normal -> 24.dp
+      PageMargins.Wide -> 40.dp
+    }
 
 /** Connects Readium, which lays out the book, to the [PagesView] that shows and turns its pages. */
 @OptIn(ExperimentalReadiumApi::class)

@@ -19,6 +19,8 @@ fun writeEpub(
   withCover: Boolean = true,
   adobeLocked: Boolean = false,
   words: Int = 0,
+  style: String = "",
+  start: String = "",
 ): File {
   val cover =
     ByteArrayOutputStream().also {
@@ -33,7 +35,7 @@ fun writeEpub(
         middle + numbers.joinToString(" ", "<p>", "</p>") { "<span>$word$it</span>" }
       }
     val body = paragraphs.ifEmpty { """<p id="s">Text.</p>""" }
-    return """<html xmlns="http://www.w3.org/1999/xhtml"><head><title>$heading</title></head><body><h1>$heading</h1>$body</body></html>"""
+    return """<html xmlns="http://www.w3.org/1999/xhtml"><head><title>$heading</title><style>$style</style></head><body><h1>$heading</h1>$start$body</body></html>"""
   }
   ZipOutputStream(file.outputStream()).use { zip ->
     fun add(name: String, bytes: ByteArray) {

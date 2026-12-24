@@ -92,7 +92,16 @@ class PagesView(context: Context, private val scope: CoroutineScope) : FrameLayo
     setBackgroundColor(paper)
   }
 
-  fun setPageInsets(left: Int, top: Int, right: Int, bottom: Int) {
+  /** How much of the top and bottom is not for the page. The ribbon and the footer go there. */
+  private var topInset = 0
+  private var bottomInset = 0
+
+  /** Keeps the text away from the edges, and [margin] further from the top and bottom. */
+  fun setPageInsets(left: Int, topInset: Int, right: Int, bottomInset: Int, margin: Int) {
+    this.topInset = topInset
+    this.bottomInset = bottomInset
+    val top = topInset + margin
+    val bottom = bottomInset + margin
     val current = content.layoutParams as LayoutParams
     if (
       current.leftMargin == left &&
@@ -130,7 +139,7 @@ class PagesView(context: Context, private val scope: CoroutineScope) : FrameLayo
     val density = resources.displayMetrics.density
     val right = width - content.left - 22 * density
     val left = right - 18 * density
-    val bottom = maxOf(content.top + 6 * density, 44 * density)
+    val bottom = maxOf(topInset + 6 * density, 44 * density)
     ribbonPath.rewind()
     ribbonPath.moveTo(left, 0f)
     ribbonPath.lineTo(right, 0f)
@@ -142,7 +151,7 @@ class PagesView(context: Context, private val scope: CoroutineScope) : FrameLayo
   }
 
   private fun drawFooter(canvas: Canvas) {
-    val bottom = height - (content.layoutParams as LayoutParams).bottomMargin
+    val bottom = height - bottomInset
     canvas.drawText(footer, width / 2f, bottom + footerPaint.textSize * 1.4f, footerPaint)
   }
 
